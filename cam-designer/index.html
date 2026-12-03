@@ -1,0 +1,943 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>凸轮轮廓设计与运动仿真 — 机械设计课程</title>
+<style>
+:root{
+  --bg:#f4f6f9; --panel:#ffffff; --ink:#1d2733; --sub:#5b6b7d; --line:#d7dee7;
+  --accent:#1f5fa8; --accent-soft:#e4eef9;
+  --ok:#1b8a4b; --warn:#b8770a; --err:#c6342b;
+  --pitch:#1f5fa8; --actual:#d9772b; --base:#7a8aa0; --roller:#3a7d44;
+  --danger:#c6342b; --grid:#e6ebf1;
+  --radius:10px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#12171f; --panel:#1b232f; --ink:#e6ecf3; --sub:#9db0c3; --line:#2c3847;
+    --accent:#7db4ef; --accent-soft:#1d2d40;
+    --ok:#55c98a; --warn:#e2b04a; --err:#f0817a;
+    --pitch:#7db4ef; --actual:#f0a868; --base:#8ea0b5; --roller:#7fce8b;
+    --danger:#f0817a; --grid:#242f3d;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12171f; --panel:#1b232f; --ink:#e6ecf3; --sub:#9db0c3; --line:#2c3847;
+  --accent:#7db4ef; --accent-soft:#1d2d40;
+  --ok:#55c98a; --warn:#e2b04a; --err:#f0817a;
+  --pitch:#7db4ef; --actual:#f0a868; --base:#8ea0b5; --roller:#7fce8b;
+  --danger:#f0817a; --grid:#242f3d;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--ink);
+  font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  padding:18px 18px 40px;
+}
+header{max-width:1380px;margin:0 auto 14px;display:flex;flex-wrap:wrap;align-items:baseline;gap:10px 18px}
+header h1{font-size:20px;margin:0}
+header .tag{color:var(--sub);font-size:13px}
+header .spacer{flex:1}
+.theme-btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:5px 12px;cursor:pointer;font-size:13px}
+.layout{max-width:1380px;margin:0 auto;display:grid;grid-template-columns:340px minmax(0,1fr);gap:14px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+.panel h2{font-size:15px;margin:0 0 10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.panel h2 .hint{font-weight:400;color:var(--sub);font-size:12px;margin-left:6px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+.field{display:flex;flex-direction:column;gap:3px}
+.field label{font-size:12px;color:var(--sub)}
+.field input,.field select{
+  width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:7px;
+  background:var(--bg);color:var(--ink);font-size:13px;min-width:0;
+}
+.field input:focus,.field select:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:var(--accent)}
+.preset-row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.preset-row button,.btn{
+  border:1px solid var(--line);background:var(--panel);color:var(--ink);
+  border-radius:7px;padding:6px 10px;cursor:pointer;font-size:12.5px;
+}
+.preset-row button:hover,.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{opacity:.9;color:#fff}
+table.seg{width:100%;border-collapse:collapse;font-size:12.5px}
+table.seg th,table.seg td{padding:5px 4px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle}
+table.seg th{color:var(--sub);font-weight:600;font-size:12px}
+table.seg select,table.seg input{width:100%;padding:4px 5px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font-size:12.5px;min-width:0}
+table.seg .del{color:var(--err);cursor:pointer;border:none;background:none;font-size:15px;padding:0 4px}
+.seg-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.sumline{font-size:12.5px;color:var(--sub);margin-top:8px}
+.sumline b{color:var(--ink)}
+.right{display:grid;gap:14px;min-width:0}
+.viz-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:14px;align-items:start}
+.canvas-wrap{position:relative;width:100%}
+canvas{display:block;width:100%;height:auto;border-radius:8px;background:var(--panel);border:1px solid var(--line)}
+.legend{display:flex;flex-wrap:wrap;gap:10px 16px;margin-top:8px;font-size:12px;color:var(--sub)}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.legend .sw{display:inline-flex;align-items:center}
+.anim-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px;font-size:12.5px;color:var(--sub)}
+.anim-controls button{min-width:64px}
+.anim-controls input[type=range]{flex:1;min-width:120px;accent-color:var(--accent)}
+.diag{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.diag ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.diag li{border:1px solid var(--line);border-left-width:4px;border-radius:7px;padding:7px 10px;font-size:12.5px;background:var(--bg)}
+.diag li.err{border-left-color:var(--err)}
+.diag li.warn{border-left-color:var(--warn)}
+.diag li.ok{border-left-color:var(--ok)}
+.diag li .t{font-weight:600}
+.diag li.err .t{color:var(--err)} .diag li.warn .t{color:var(--warn)} .diag li.ok .t{color:var(--ok)}
+.diag li .d{color:var(--sub);margin-top:2px}
+.badge{display:inline-block;padding:1px 7px;border-radius:20px;font-size:11.5px;margin-left:6px}
+.badge.err{background:color-mix(in srgb,var(--err) 14%,transparent);color:var(--err)}
+.badge.warn{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
+.badge.ok{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+.formula{font-size:12.5px;color:var(--sub)}
+.formula code{background:var(--accent-soft);color:var(--accent);padding:1px 5px;border-radius:5px;font-size:12px;white-space:nowrap}
+.formula p{margin:6px 0}
+.note{font-size:12px;color:var(--sub);margin-top:6px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12.5px;margin-top:6px}
+.kv dt{color:var(--sub)} .kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.statusbar{font-size:12.5px;color:var(--sub);display:flex;gap:14px;flex-wrap:wrap;margin-top:6px}
+.statusbar b{color:var(--ink);font-variant-numeric:tabular-nums}
+@media (max-width:1080px){
+  .layout{grid-template-columns:1fr}
+  .viz-grid{grid-template-columns:1fr}
+  .diag{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>盘形凸轮轮廓设计与运动仿真</h1>
+  <span class="tag">偏置直动滚子从动件 · 纯原生 JS · 理论廓线 / 实际廓线 / 压力角 / 曲率 / 冲击校核</span>
+  <span class="spacer"></span>
+  <button class="theme-btn" id="themeBtn" type="button">切换深色</button>
+</header>
+
+<div class="layout">
+  <!-- ============ 左侧：参数与分段 ============ -->
+  <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
+    <section class="panel">
+      <h2>示例预设</h2>
+      <div class="preset-row">
+        <button type="button" data-preset="A">A 正常示例</button>
+        <button type="button" data-preset="B">B 压力角超标</button>
+        <button type="button" data-preset="C">C 运动失真</button>
+        <button type="button" data-preset="D">D 等加速等减速</button>
+      </div>
+      <h2>几何参数</h2>
+      <div class="grid2">
+        <div class="field"><label>基圆半径 r₀ (mm)</label><input id="rb" type="number" min="1" step="0.5" value="40"></div>
+        <div class="field"><label>偏距 e (mm)</label><input id="e" type="number" min="0" step="0.5" value="10"></div>
+        <div class="field"><label>滚子半径 rᵣ (mm)</label><input id="rr" type="number" min="0.5" step="0.5" value="10"></div>
+        <div class="field"><label>许用压力角 [α]升 (°)</label><input id="aRise" type="number" min="1" step="1" value="30"></div>
+        <div class="field"><label>许用压力角 [α]回 (°)</label><input id="aRet" type="number" min="1" step="1" value="70"></div>
+        <div class="field"><label>仿真转速 (r/min)</label><input id="rpm" type="number" min="1" step="1" value="30"></div>
+      </div>
+      <p class="note">偏距方向按有利偏置（减小推程压力角）布置；e 必须小于 r₀。</p>
+    </section>
+
+    <section class="panel">
+      <h2>运动分段 <span class="hint">各段凸轮转角之和须为 360°</span></h2>
+      <table class="seg">
+        <thead><tr><th>#</th><th>类型</th><th>运动规律</th><th>转角°</th><th>升程 h (mm)</th><th></th></tr></thead>
+        <tbody id="segBody"></tbody>
+      </table>
+      <div class="seg-actions">
+        <button class="btn" id="addSeg" type="button">＋ 添加分段</button>
+        <button class="btn primary" id="rebuild" type="button">重新计算并绘图</button>
+      </div>
+      <div class="sumline">当前转角合计：<b id="angleSum">—</b>；总升程闭合：<b id="liftClose">—</b></div>
+    </section>
+
+    <section class="panel formula">
+      <h2>计算依据</h2>
+      <p>理论廓线（滚子中心轨迹）：<br>
+        <code>x = e·cosφ + (s₀+s)·sinφ</code><br>
+        <code>y = −e·sinφ + (s₀+s)·cosφ</code>，其中 <code>s₀ = √(r₀²−e²)</code></p>
+      <p>实际廓线 = 理论廓线沿内法向等距偏置 rᵣ：<br>
+        <code>xₐ = x + rᵣ·ẏ/v</code>，<code>yₐ = y − rᵣ·ẋ/v</code>，<code>v=√(ẋ²+ẏ²)</code></p>
+      <p>压力角：<code>tanα = |ds/dφ − e| / (s₀+s)</code></p>
+      <p>曲率半径：<code>ρ = (ẋ²+ẏ²)^1.5 / (ẋ·ÿ − ẏ·ẍ)</code>（外凸段 ρ 为负，外凸半径取 |ρ|）</p>
+      <p>失真判据：外凸处 <code>rᵣ ≥ ρmin</code> 必失真；<code>rᵣ &gt; 0.8ρmin</code> 给出预警。</p>
+    </section>
+  </div>
+
+  <!-- ============ 右侧：图形与诊断 ============ -->
+  <div class="right">
+    <section class="panel">
+      <h2>凸轮机构仿真 <span class="hint">凸轮逆时针转动，从动件沿固定导路移动</span></h2>
+      <div class="viz-grid">
+        <div>
+          <div class="canvas-wrap"><canvas id="camCanvas" width="640" height="640"></canvas></div>
+          <div class="legend">
+            <span class="sw"><i style="background:var(--pitch)"></i>理论廓线（节曲线）</span>
+            <span class="sw"><i style="background:var(--actual)"></i>实际廓线（工作廓线）</span>
+            <span class="sw"><i style="background:var(--base)"></i>基圆 / 偏距圆</span>
+            <span class="sw"><i style="background:var(--roller)"></i>滚子</span>
+            <span class="sw"><i style="background:var(--danger)"></i>超差 / 失真标记</span>
+          </div>
+          <div class="anim-controls">
+            <button class="btn primary" id="playBtn" type="button">暂停</button>
+            <button class="btn" id="stepBtn" type="button">单步</button>
+            <input id="scrub" type="range" min="0" max="3600" value="0" step="1">
+            <span>φ = <b id="phiText">0.0</b>°</span>
+          </div>
+          <div class="statusbar">
+            <span>从动件位移 s = <b id="sText">0.00</b> mm</span>
+            <span>速度 ds/dφ = <b id="vText">0.00</b> mm/rad</span>
+            <span>当前压力角 α = <b id="aText">0.0</b>°</span>
+            <span id="aFlag"></span>
+          </div>
+        </div>
+        <div>
+          <div class="canvas-wrap"><canvas id="curveCanvas" width="640" height="640"></canvas></div>
+          <div class="legend">
+            <span class="sw"><i style="background:var(--accent)"></i>位移 s</span>
+            <span class="sw"><i style="background:var(--ok)"></i>速度 ds/dφ</span>
+            <span class="sw"><i style="background:var(--warn)"></i>加速度 d²s/dφ²</span>
+            <span class="sw"><i style="background:var(--danger)"></i>当前位置 / 超差点</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel diag">
+      <div>
+        <h2>设计校核 <span id="diagSummary"></span></h2>
+        <ul id="diagList"></ul>
+        <dl class="kv" id="kvStats"></dl>
+      </div>
+      <div>
+        <h2>分段衔接冲击分析</h2>
+        <ul id="junctionList"></ul>
+        <p class="note">刚性冲击：衔接处速度（一阶导数）突变，瞬时加速度无穷大；柔性冲击：速度连续但加速度（二阶导数）突变。摆线运动规律在端点处一、二阶导数均为零，与停歇衔接无冲击。</p>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* =====================================================================
+ * 1. 运动规律库  u∈[0,1] → [y, dy/du, d²y/du²]
+ * ===================================================================== */
+const TAU = Math.PI * 2;
+const D2R = Math.PI / 180;
+const LAWS = {
+  uniform: {
+    name: '等速运动',
+    f: u => [u, 1, 0]
+  },
+  accel: {
+    name: '等加速等减速',
+    f: u => u < 0.5
+      ? [2 * u * u, 4 * u, 4]
+      : [1 - 2 * (1 - u) ** 2, 4 * (1 - u), -4]
+  },
+  harmonic: {
+    name: '简谐运动（余弦加速度）',
+    f: u => [
+      (1 - Math.cos(Math.PI * u)) / 2,
+      Math.PI * Math.sin(Math.PI * u) / 2,
+      Math.PI ** 2 * Math.cos(Math.PI * u) / 2
+    ]
+  },
+  cycloid: {
+    name: '摆线运动（正弦加速度）',
+    f: u => [
+      u - Math.sin(TAU * u) / TAU,
+      1 - Math.cos(TAU * u),
+      TAU * Math.sin(TAU * u)
+    ]
+  }
+};
+const LAW_OPTS = [
+  ['uniform', '等速'], ['accel', '等加速等减速'],
+  ['harmonic', '简谐'], ['cycloid', '摆线']
+];
+const TYPE_OPTS = [
+  ['rise', '升程'], ['return', '回程'], ['dwell', '停歇']
+];
+
+/* =====================================================================
+ * 2. 预设
+ * ===================================================================== */
+const PRESETS = {
+  A: {
+    geom: { rb: 40, e: 10, rr: 10, aRise: 30, aRet: 70 },
+    segs: [
+      { type: 'rise', law: 'harmonic', beta: 120, h: 20 },
+      { type: 'dwell', law: 'cycloid', beta: 60, h: 0 },
+      { type: 'return', law: 'harmonic', beta: 120, h: 20 },
+      { type: 'dwell', law: 'cycloid', beta: 60, h: 0 }
+    ]
+  },
+  B: {
+    geom: { rb: 18, e: 0, rr: 8, aRise: 30, aRet: 70 },
+    segs: [
+      { type: 'rise', law: 'uniform', beta: 90, h: 25 },
+      { type: 'dwell', law: 'cycloid', beta: 30, h: 0 },
+      { type: 'return', law: 'harmonic', beta: 90, h: 25 },
+      { type: 'dwell', law: 'cycloid', beta: 150, h: 0 }
+    ]
+  },
+  C: {
+    geom: { rb: 40, e: 8, rr: 40, aRise: 30, aRet: 70 },
+    segs: [
+      { type: 'rise', law: 'cycloid', beta: 120, h: 20 },
+      { type: 'dwell', law: 'cycloid', beta: 60, h: 0 },
+      { type: 'return', law: 'cycloid', beta: 120, h: 20 },
+      { type: 'dwell', law: 'cycloid', beta: 60, h: 0 }
+    ]
+  },
+  D: {
+    geom: { rb: 38, e: 6, rr: 10, aRise: 30, aRet: 70 },
+    segs: [
+      { type: 'rise', law: 'accel', beta: 100, h: 18 },
+      { type: 'dwell', law: 'cycloid', beta: 40, h: 0 },
+      { type: 'return', law: 'accel', beta: 100, h: 18 },
+      { type: 'dwell', law: 'cycloid', beta: 120, h: 0 }
+    ]
+  }
+};
+
+/* =====================================================================
+ * 3. 分段模型与运动学计算
+ * ===================================================================== */
+let model = null;      // 计算结果
+let segData = structuredClone(PRESETS.A.segs);
+const N = 720;         // 每周采样点数（0.5° 一步）
+
+function buildSegments(defs) {
+  // 赋角度区间与起始位移；升程 h 为段升程量，回程 h 取段内下降量
+  const segs = [];
+  let a = 0, h0 = 0;
+  for (const d of defs) {
+    const B = d.beta * D2R;
+    const dir = d.type === 'rise' ? 1 : d.type === 'return' ? -1 : 0;
+    segs.push({
+      type: d.type, law: d.law,
+      a0: a, a1: a + B, betaDeg: d.beta,
+      h0, h: d.type === 'dwell' ? 0 : d.h, dir
+    });
+    h0 += dir * (d.type === 'dwell' ? 0 : d.h);
+    a += B;
+  }
+  return { segs, totalDeg: a / D2R, endLift: h0 };
+}
+
+function evalMotion(segs, phi) {
+  phi = ((phi % TAU) + TAU) % TAU;
+  for (const g of segs) {
+    if (phi <= g.a1 + 1e-12) {
+      if (g.type === 'dwell') return { s: g.h0, v: 0, a: 0, seg: g };
+      const u = Math.min(1, Math.max(0, (phi - g.a0) / (g.a1 - g.a0)));
+      const [y, dy, d2y] = LAWS[g.law].f(u);
+      const B = g.a1 - g.a0;
+      return {
+        s: g.h0 + g.dir * g.h * y,
+        v: g.dir * g.h * dy / B,
+        a: g.dir * g.h * d2y / (B * B),
+        seg: g
+      };
+    }
+  }
+  return { s: 0, v: 0, a: 0, seg: segs[0] };
+}
+
+function computeModel(geom, defs) {
+  const { segs, totalDeg, endLift } = buildSegments(defs);
+  const rb = geom.rb, e = geom.e, rr = geom.rr;
+  const s0 = Math.sqrt(Math.max(0, rb * rb - e * e));
+  const rows = [];
+  let maxAngRise = 0, maxAngRet = 0, maxAngRisePhi = 0, maxAngRetPhi = 0;
+  let minConv = Infinity, minConvPhi = 0, minSignedRho = Infinity;
+
+  for (let i = 0; i <= N; i++) {
+    const phi = TAU * i / N;
+    const m = evalMotion(segs, phi);
+    const s = m.s, sp = m.v, spp = m.a, L = s0 + s;
+
+    // 理论廓线及对 φ 的一、二阶导数
+    const x  = e * Math.cos(phi) + L * Math.sin(phi);
+    const y  = -e * Math.sin(phi) + L * Math.cos(phi);
+    const xp = -e * Math.sin(phi) + sp * Math.sin(phi) + L * Math.cos(phi);
+    const yp = -e * Math.cos(phi) + sp * Math.cos(phi) - L * Math.sin(phi);
+    const xpp = -e * Math.cos(phi) + spp * Math.sin(phi) + 2 * sp * Math.cos(phi) - L * Math.sin(phi);
+    const ypp =  e * Math.sin(phi) + spp * Math.cos(phi) - 2 * sp * Math.sin(phi) - L * Math.cos(phi);
+
+    // 压力角（有利偏置统一式）
+    const alpha = Math.atan(Math.abs(sp - e) / L);
+
+    // 有符号曲率（顺时针参数化，外凸为负）
+    const q = xp * xp + yp * yp;
+    const vlen = Math.sqrt(q);
+    const rho = q ** 1.5 / (xp * ypp - yp * xpp);
+
+    // 实际廓线：内法向 (yp, -xp)/v，向凸轮中心侧偏置 rr
+    const xa = x + rr * yp / vlen;
+    const ya = y - rr * xp / vlen;
+
+    rows.push({ phi, i, s, sp, spp, alpha, rho, x, y, xa, ya, segType: m.seg.type });
+
+    if (m.seg.type === 'rise' && alpha > maxAngRise) { maxAngRise = alpha; maxAngRisePhi = phi; }
+    if (m.seg.type === 'return' && alpha > maxAngRet) { maxAngRet = alpha; maxAngRetPhi = phi; }
+    if (rho < minSignedRho) minSignedRho = rho;
+    if (rho < 0 && -rho < minConv) { minConv = -rho; minConvPhi = phi; }
+  }
+  return {
+    geom, segs, rows, s0, totalDeg, endLift,
+    maxAngRise, maxAngRisePhi, maxAngRet, maxAngRetPhi,
+    minConv: isFinite(minConv) ? minConv : null, minConvPhi, minSignedRho
+  };
+}
+
+/* =====================================================================
+ * 4. 校核：压力角 / 失真 / 衔接冲击
+ * ===================================================================== */
+function runDiagnostics(md) {
+  const { geom, rows, segs } = md;
+  const items = [];
+  const [aRiseLim, aRetLim] = [geom.aRise * D2R, geom.aRet * D2R];
+
+  // --- 压力角 ---
+  const overRise = rows.filter(r => r.segType === 'rise' && r.alpha > aRiseLim);
+  const overRet  = rows.filter(r => r.segType === 'return' && r.alpha > aRetLim);
+  if (overRise.length) {
+    const worst = overRise.reduce((a, b) => b.alpha > a.alpha ? b : a);
+    items.push({ level: 'err', title: '推程压力角超过许用值',
+      detail: `最大值 ${(worst.alpha / D2R).toFixed(1)}° 出现在 φ=${(worst.phi / D2R).toFixed(1)}°，许用 [α]升=${geom.aRise}°；共 ${overRise.length} 个采样点超差（图中红点）。建议增大基圆半径或调整偏距。` });
+  } else {
+    items.push({ level: 'ok', title: '推程压力角合格',
+      detail: `最大值 ${(md.maxAngRise / D2R).toFixed(1)}° @ φ=${(md.maxAngRisePhi / D2R).toFixed(1)}° ≤ [α]升=${geom.aRise}°` });
+  }
+  if (overRet.length) {
+    const worst = overRet.reduce((a, b) => b.alpha > a.alpha ? b : a);
+    items.push({ level: 'err', title: '回程压力角超过许用值',
+      detail: `最大值 ${(worst.alpha / D2R).toFixed(1)}° @ φ=${(worst.phi / D2R).toFixed(1)}°，许用 [α]回=${geom.aRet}°` });
+  } else {
+    items.push({ level: 'ok', title: '回程压力角合格',
+      detail: `最大值 ${(md.maxAngRet / D2R).toFixed(1)}° @ φ=${(md.maxAngRetPhi / D2R).toFixed(1)}° ≤ [α]回=${geom.aRet}°` });
+  }
+
+  // --- 曲率 / 失真 ---
+  const rr = geom.rr;
+  if (md.minConv !== null) {
+    if (rr >= md.minConv) {
+      const n = rows.filter(r => r.rho < 0 && -r.rho <= rr).length;
+      items.push({ level: 'err', title: '运动失真：滚子半径 ≥ 理论廓线外凸最小曲率半径',
+        detail: `ρmin=${md.minConv.toFixed(2)} mm @ φ=${(md.minConvPhi / D2R).toFixed(1)}°，rᵣ=${rr} mm；该区域实际廓线出现尖点或交叉（${n} 个采样点位于失真区），从动件不能实现预期运动。必须减小 rᵣ 或增大基圆半径。` });
+    } else if (rr > 0.8 * md.minConv) {
+      items.push({ level: 'warn', title: '失真预警：滚子半径偏大',
+        detail: `ρmin=${md.minConv.toFixed(2)} mm，rᵣ=${rr} mm > 0.8ρmin=${(0.8 * md.minConv).toFixed(2)} mm。工程上建议 rᵣ ≤ 0.8ρmin 以保留曲率裕度。` });
+    } else {
+      items.push({ level: 'ok', title: '曲率校核合格，无运动失真',
+        detail: `外凸最小曲率半径 ρmin=${md.minConv.toFixed(2)} mm @ φ=${(md.minConvPhi / D2R).toFixed(1)}°，rᵣ=${rr} mm ≤ 0.8ρmin=${(0.8 * md.minConv).toFixed(2)} mm；实际廓线最小曲率半径约 ${(md.minConv - rr).toFixed(2)} mm。` });
+    }
+  }
+
+  // --- 几何合法性 ---
+  if (geom.e >= geom.rb) {
+    items.push({ level: 'err', title: '偏距 e 必须小于基圆半径 r₀', detail: `当前 e=${geom.e}，r₀=${geom.rb}，s₀=√(r₀²−e²) 无实数意义。` });
+  }
+  if (Math.abs(md.totalDeg - 360) > 1e-6) {
+    items.push({ level: 'err', title: '分段转角之和必须为 360°', detail: `当前合计 ${md.totalDeg.toFixed(1)}°` });
+  }
+  if (Math.abs(md.endLift) > 1e-9) {
+    items.push({ level: 'err', title: '升程不闭合', detail: `一周结束后残余位移 ${md.endLift.toFixed(2)} mm，请检查各段升程/回程量是否平衡。` });
+  }
+  return { items, overRise, overRet };
+}
+
+function analyzeJunctions(md) {
+  // 解析法：在每段边界取左右单侧极限的 v、a 比较；含 0°/360° 闭环衔接
+  const { segs } = md;
+  const eps = 1e-7;
+  const out = [];
+  const bounds = segs.map((g, k) => ({ phi: g.a1, k }));
+  for (const b of bounds) {
+    const phi = b.phi;
+    const left = evalMotion(segs, phi - eps);
+    const right = evalMotion(segs, phi + eps);
+    const dv = Math.abs(right.v - left.v);
+    const da = Math.abs(right.a - left.a);
+    let level = 'ok', kind = '无冲击（速度、加速度均连续）';
+    if (dv > 1e-4) { level = 'err'; kind = '刚性冲击：速度突变，瞬时加速度趋于无穷大'; }
+    else if (da > 1e-3) { level = 'warn'; kind = '柔性冲击：加速度突变，产生有限惯性力冲击'; }
+    const deg = phi / D2R;
+    out.push({
+      level, kind, deg,
+      left: segLabel(segs[b.k]),
+      right: segLabel(segs[(b.k + 1) % segs.length]),
+      vL: left.v, vR: right.v, aL: left.a, aR: right.a
+    });
+  }
+  return out;
+}
+function segLabel(g) {
+  const t = TYPE_OPTS.find(o => o[0] === g.type)[1];
+  return g.type === 'dwell' ? t : `${t}·${LAWS[g.law].name}`;
+}
+
+/* =====================================================================
+ * 5. Canvas 绘图
+ * ===================================================================== */
+// 按角度取采样行，钳制到 [0,N]，避免浮点误差导致越界
+function rowAt(md, phi) {
+  const idx = Math.max(0, Math.min(N, Math.round(((phi % TAU) + TAU) % TAU / TAU * N)));
+  return md.rows[idx];
+}
+const camCv = document.getElementById('camCanvas');
+const curveCv = document.getElementById('curveCanvas');
+const cssVar = name => getComputedStyle(document.body).getPropertyValue(name).trim();
+// Canvas 不识别 color-mix/var()，把解析后的 #hex 转 rgba
+function hexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+function fitCanvas(cv) {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = cv.getBoundingClientRect();
+  cv.width = Math.round(rect.width * dpr);
+  cv.height = cv.width;
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, W: rect.width, H: rect.width };
+}
+
+function drawCam(md, phiCur, diag) {
+  const { ctx, W, H } = fitCanvas(camCv);
+  const c = W / 2;
+  ctx.clearRect(0, 0, W, H);
+  const colors = {
+    pitch: cssVar('--pitch'), actual: cssVar('--actual'), base: cssVar('--base'),
+    roller: cssVar('--roller'), danger: cssVar('--danger'), grid: cssVar('--grid'),
+    sub: cssVar('--sub'), ink: cssVar('--ink'), accent: cssVar('--accent'), ok: cssVar('--ok')
+  };
+
+  // 视图比例：容纳理论廓线最大向径 + 滚子
+  const rMax = Math.max(...md.rows.map(r => Math.hypot(r.x, r.y))) + md.geom.rr + 8;
+  const scale = (W / 2 - 18) / rMax;
+  const X = x => c + x * scale;
+  const Y = y => c - y * scale;
+
+  // 网格与中心轴
+  ctx.strokeStyle = colors.grid; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(8, c); ctx.lineTo(W - 8, c); ctx.moveTo(c, 8); ctx.lineTo(c, H - 8); ctx.stroke();
+  ctx.fillStyle = colors.sub; ctx.font = '11px sans-serif';
+  ctx.fillText('x', W - 14, c - 6); ctx.fillText('y', c + 6, 14);
+
+  // 基圆、偏距圆（固定于机架，不随凸轮回转）
+  ctx.strokeStyle = colors.base; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.arc(c, c, md.geom.rb * scale, 0, TAU); ctx.stroke();
+  ctx.beginPath(); ctx.arc(c, c, md.geom.e * scale, 0, TAU); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = colors.sub;
+  ctx.fillText(`基圆 r₀=${md.geom.rb}`, X(md.geom.rb * 0.7), Y(md.geom.rb * 0.72) + 4);
+
+  // 凸轮回转 φCur：把固连于凸轮的廓线坐标旋转 -φCur 显示（机架系中凸轮逆时针转）
+  const rot = -phiCur;
+  const cosT = Math.cos(rot), sinT = Math.sin(rot);
+  const rx = p => p.x * cosT - p.y * sinT;
+  const ry = p => p.x * sinT + p.y * cosT;
+
+  // 实际廓线填充 + 理论廓线
+  ctx.beginPath();
+  md.rows.forEach((r, i) => {
+    const px = X(rx(r)), py = Y(ry({ x: r.xa, y: r.ya }));
+    i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+  });
+  ctx.closePath();
+  ctx.fillStyle = hexA(colors.actual, 0.12);
+  ctx.fill();
+  ctx.strokeStyle = colors.actual; ctx.lineWidth = 2; ctx.stroke();
+
+  ctx.beginPath();
+  md.rows.forEach((r, i) => {
+    const px = X(rx(r)), py = Y(ry(r));
+    i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+  });
+  ctx.closePath();
+  ctx.strokeStyle = colors.pitch; ctx.lineWidth = 1.6; ctx.stroke();
+
+  // 超差点（压力角）标在实际廓线上
+  const badSet = new Set([...diag.overRise, ...diag.overRet].map(r => r.i));
+  ctx.fillStyle = colors.danger;
+  for (const r of md.rows) {
+    if (badSet.has(r.i)) {
+      const pt = { x: r.xa, y: r.ya };
+      ctx.beginPath(); ctx.arc(X(rx(pt)), Y(ry(pt)), 2.2, 0, TAU); ctx.fill();
+    }
+  }
+  // 失真区标在理论廓线上（紫色×改用危险色方块）
+  if (md.geom.rr >= md.minConv) {
+    ctx.fillStyle = colors.danger;
+    for (const r of md.rows) {
+      if (r.rho < 0 && -r.rho <= md.geom.rr) {
+        const px = X(rx(r)), py = Y(ry(r));
+        ctx.fillRect(px - 2, py - 2, 4, 4);
+      }
+    }
+  }
+
+  // ===== 当前时刻的机构位置 =====
+  const cur = evalMotion(md.segs, phiCur);
+  const s0 = md.s0, e = md.geom.e, rr = md.geom.rr;
+  // 固定导路：机架系中 x = e 的竖直线（从动件在右上方）
+  const guideX = X(e);
+  ctx.strokeStyle = colors.sub; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(guideX, 10); ctx.lineTo(guideX, H - 10); ctx.stroke();
+  // 导路套
+  const rollerCY = s0 + cur.s;           // 机架系滚子中心 y
+  ctx.strokeStyle = colors.ink; ctx.lineWidth = 1.4;
+  ctx.strokeRect(guideX - 12, Y(rollerCY + rr + 10) - 14, 24, 28);
+
+  // 滚子中心（机架系）：由理论廓线当前点逆旋转得到 → 应等于 (e, s0+s)
+  const rowCur = rowAt(md, phiCur);
+  const rcx = rx(rowCur), rcy = ry(rowCur);
+  // 滚子
+  ctx.fillStyle = hexA(colors.roller, 0.22);
+  ctx.strokeStyle = colors.roller; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(X(rcx), Y(rcy), rr * scale, 0, TAU); ctx.fill(); ctx.stroke();
+  // 滚子中心记号 + 从动件杆身
+  ctx.fillStyle = colors.roller;
+  ctx.beginPath(); ctx.arc(X(rcx), Y(rcy), 2.5, 0, TAU); ctx.fill();
+  ctx.strokeStyle = colors.ink; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(guideX, 10); ctx.lineTo(X(rcx), Y(rcy)); ctx.stroke();
+
+  // 凸轮轴心与当前向径
+  ctx.fillStyle = colors.ink;
+  ctx.beginPath(); ctx.arc(c, c, 3.2, 0, TAU); ctx.fill();
+  ctx.strokeStyle = colors.sub; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+  ctx.beginPath(); ctx.moveTo(c, c); ctx.lineTo(X(rcx), Y(rcy)); ctx.stroke(); ctx.setLineDash([]);
+
+  // 压力角示意：接触点法线 vs 导路方向
+  const contact = { x: rowCur.xa, y: rowCur.ya };
+  const ccx = rx(contact), ccy = ry(contact);
+  const nLen = 16 / scale;
+  // 理论廓线当前点的切向 (xp,yp)，内法向 (yp,-xp)；将其转到机架系
+  const m = evalMotion(md.segs, phiCur);
+  const L = s0 + m.s;
+  const xp = -e * Math.sin(phiCur) + m.v * Math.sin(phiCur) + L * Math.cos(phiCur);
+  const yp = -e * Math.cos(phiCur) + m.v * Math.cos(phiCur) - L * Math.sin(phiCur);
+  const vl = Math.hypot(xp, yp);
+  const nx = yp / vl, ny = -xp / vl;                 // 凸轮系内法向
+  const nrx = nx * cosT - ny * sinT, nry = nx * sinT + ny * cosT;
+  ctx.strokeStyle = badSet.has(rowCur.i) ? colors.danger : colors.accent;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(X(ccx), Y(ccy));
+  ctx.lineTo(X(ccx + nrx * nLen), Y(ccy + nry * nLen));
+  ctx.stroke();
+  // 压力角弧线（导路竖直方向与法线夹角）
+  const angNormal = Math.atan2(nry, nrx);
+  const angGuide = Math.PI / 2;
+  ctx.beginPath();
+  ctx.arc(X(rcx), Y(rcy), 12, -angGuide, -angNormal, angNormal < angGuide);
+  ctx.strokeStyle = badSet.has(rowCur.i) ? colors.danger : colors.ok;
+  ctx.stroke();
+  ctx.fillStyle = badSet.has(rowCur.i) ? colors.danger : colors.sub;
+  ctx.font = '11px sans-serif';
+  ctx.fillText(`α=${(rowCur.alpha / D2R).toFixed(1)}°`, X(rcx) + 14, Y(rcy) - 8);
+
+  // 回转方向箭头
+  ctx.strokeStyle = colors.sub; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.arc(c, c, 16, -0.6, 0.9); ctx.stroke();
+  const ah = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(c + 16 * Math.cos(ah), c - 16 * Math.sin(ah));
+  ctx.lineTo(c + 16 * Math.cos(ah) - 7, c - 16 * Math.sin(ah) + 2);
+  ctx.lineTo(c + 16 * Math.cos(ah) - 2, c - 16 * Math.sin(ah) + 8);
+  ctx.closePath(); ctx.fillStyle = colors.sub; ctx.fill();
+}
+
+function drawCurves(md, phiCur, diag) {
+  const { ctx, W, H } = fitCanvas(curveCv);
+  const colors = {
+    accent: cssVar('--accent'), ok: cssVar('--ok'), warn: cssVar('--warn'),
+    danger: cssVar('--danger'), grid: cssVar('--grid'), sub: cssVar('--sub'), ink: cssVar('--ink')
+  };
+  ctx.clearRect(0, 0, W, H);
+  const padL = 46, padR = 14, padT = 14, padB = 34;
+  const pw = W - padL - padR, ph = H - padT - padB;
+  const rows = md.rows;
+  const sMax = Math.max(...rows.map(r => r.s), 1);
+  const vMax = Math.max(...rows.map(r => Math.abs(r.sp)), 1e-6);
+  const aMax = Math.max(...rows.map(r => Math.abs(r.spp)), 1e-6);
+  const xOf = phi => padL + phi / TAU * pw;
+  const yOf = (val, max) => padT + ph / 2 - val / max * (ph / 2 - 8);
+
+  // 分段背景（Canvas 不识别 var()，必须用解析后的颜色）
+  const segBg = [hexA(colors.accent, 0.09), hexA(colors.accent, 0.03)];
+  md.segs.forEach((g, k) => {
+    if (g.type === 'dwell') return;
+    ctx.fillStyle = segBg[k % 2];
+    ctx.fillRect(xOf(g.a0), padT, (g.a1 - g.a0) / TAU * pw, ph);
+  });
+
+  // 零轴与网格
+  ctx.strokeStyle = colors.grid; ctx.lineWidth = 1;
+  for (let k = 0; k <= 4; k++) {
+    const x = padL + pw * k / 4;
+    ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + ph); ctx.stroke();
+  }
+  ctx.beginPath(); ctx.moveTo(padL, padT + ph / 2); ctx.lineTo(padL + pw, padT + ph / 2); ctx.stroke();
+
+  // 段边界与标签
+  ctx.strokeStyle = colors.sub; ctx.setLineDash([4, 3]); ctx.lineWidth = 1;
+  md.segs.forEach(g => {
+    ctx.beginPath(); ctx.moveTo(xOf(g.a1), padT); ctx.lineTo(xOf(g.a1), padT + ph); ctx.stroke();
+  });
+  ctx.setLineDash([]);
+  ctx.fillStyle = colors.sub; ctx.font = '10.5px sans-serif';
+  md.segs.forEach(g => {
+    const t = TYPE_OPTS.find(o => o[0] === g.type)[1];
+    const txt = g.type === 'dwell' ? t : `${t} ${LAWS[g.law].name.split('（')[0]}`;
+    ctx.fillText(txt, xOf(g.a0) + 4, padT + 12);
+  });
+
+  // 超差压力角位置红刻度
+  const badSet = new Set([...diag.overRise, ...diag.overRet].map(r => r.i));
+  ctx.fillStyle = colors.danger;
+  for (const r of rows) if (badSet.has(r.i)) ctx.fillRect(xOf(r.phi) - 0.8, padT + ph - 4, 1.6, 4);
+
+  const plot = (key, max, color) => {
+    ctx.strokeStyle = color; ctx.lineWidth = 1.8; ctx.beginPath();
+    rows.forEach((r, i) => {
+      const x = xOf(r.phi), y = yOf(r[key], max);
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    });
+    ctx.stroke();
+  };
+  plot('s', sMax, colors.accent);
+  plot('sp', vMax, colors.ok);
+  plot('spp', aMax, colors.warn);
+
+  // 坐标轴标注
+  ctx.fillStyle = colors.sub; ctx.font = '11px sans-serif';
+  for (let k = 0; k <= 4; k++) ctx.fillText(`${k * 90}°`, padL + pw * k / 4 - 10, padT + ph + 18);
+  ctx.fillText(`s 量程 0–${sMax.toFixed(1)} mm`, padL, padT - 2);
+  ctx.fillStyle = colors.ok;   ctx.fillText(`ds/dφ ±${vMax.toFixed(1)}`, padL + pw * 0.42, padT - 2);
+  ctx.fillStyle = colors.warn; ctx.fillText(`d²s/dφ² ±${aMax.toFixed(1)}`, padL + pw * 0.72, padT - 2);
+
+  // 当前位置游标
+  const xc = xOf(phiCur);
+  ctx.strokeStyle = colors.danger; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(xc, padT); ctx.lineTo(xc, padT + ph); ctx.stroke();
+  const cur = rowAt(md, phiCur);
+  [[cur.s, sMax, colors.accent], [cur.sp, vMax, colors.ok], [cur.spp, aMax, colors.warn]].forEach(([v, mx, col]) => {
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(xc, yOf(v, mx), 3.2, 0, TAU); ctx.fill();
+  });
+}
+
+/* =====================================================================
+ * 6. UI：分段表、参数读取、重建
+ * ===================================================================== */
+const segBody = document.getElementById('segBody');
+const numIds = ['rb', 'e', 'rr', 'aRise', 'aRet', 'rpm'];
+
+function readGeom() {
+  const g = {};
+  for (const id of numIds) g[id] = parseFloat(document.getElementById(id).value);
+  return { rb: g.rb, e: g.e, rr: g.rr, aRise: g.aRise, aRet: g.aRet, rpm: g.rpm };
+}
+
+function renderSegTable() {
+  segBody.innerHTML = '';
+  segData.forEach((d, idx) => {
+    const tr = document.createElement('tr');
+    const td0 = document.createElement('td'); td0.textContent = idx + 1;
+    const td1 = document.createElement('td');
+    td1.innerHTML = `<select data-f="type">${TYPE_OPTS.map(([v, t]) =>
+      `<option value="${v}" ${d.type === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+    const td2 = document.createElement('td');
+    td2.innerHTML = `<select data-f="law" ${d.type === 'dwell' ? 'disabled' : ''}>${LAW_OPTS.map(([v, t]) =>
+      `<option value="${v}" ${d.law === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+    const td3 = document.createElement('td');
+    td3.innerHTML = `<input type="number" min="1" max="350" step="1" value="${d.beta}" data-f="beta">`;
+    const td4 = document.createElement('td');
+    td4.innerHTML = `<input type="number" min="0" step="0.5" value="${d.h}" data-f="h" ${d.type === 'dwell' ? 'disabled' : ''}>`;
+    const td5 = document.createElement('td');
+    td5.innerHTML = '<button class="del" type="button" title="删除该段">×</button>';
+    tr.append(td0, td1, td2, td3, td4, td5);
+    segBody.appendChild(tr);
+
+    tr.querySelector('[data-f=type]').addEventListener('change', ev => {
+      d.type = ev.target.value;
+      if (d.type === 'dwell') d.h = 0;
+      renderSegTable(); updateSum();
+    });
+    tr.querySelector('[data-f=law]').addEventListener('change', ev => { d.law = ev.target.value; });
+    tr.querySelector('[data-f=beta]').addEventListener('input', ev => { d.beta = parseFloat(ev.target.value) || 0; updateSum(); });
+    tr.querySelector('[data-f=h]').addEventListener('input', ev => { d.h = parseFloat(ev.target.value) || 0; });
+    tr.querySelector('.del').addEventListener('click', () => {
+      if (segData.length <= 2) return;
+      segData.splice(idx, 1); renderSegTable(); updateSum();
+    });
+  });
+  updateSum();
+}
+
+function updateSum() {
+  const sum = segData.reduce((a, d) => a + (d.beta || 0), 0);
+  const el = document.getElementById('angleSum');
+  el.textContent = `${sum.toFixed(0)}°`;
+  el.style.color = Math.abs(sum - 360) < 1e-9 ? 'var(--ok)' : 'var(--err)';
+  const lift = segData.reduce((a, d) => a + (d.type === 'rise' ? d.h : d.type === 'return' ? -d.h : 0), 0);
+  const lc = document.getElementById('liftClose');
+  lc.textContent = `${lift.toFixed(1)} mm ${Math.abs(lift) < 1e-9 ? '✓' : '✗（须归零）'}`;
+  lc.style.color = Math.abs(lift) < 1e-9 ? 'var(--ok)' : 'var(--err)';
+}
+
+function renderDiagnostics(md, diag, junctions) {
+  const list = document.getElementById('diagList');
+  list.innerHTML = '';
+  for (const it of diag.items) {
+    const li = document.createElement('li');
+    li.className = it.level;
+    li.innerHTML = `<div class="t">${it.title}</div><div class="d">${it.detail}</div>`;
+    list.appendChild(li);
+  }
+  const nErr = diag.items.filter(i => i.level === 'err').length;
+  const nWarn = diag.items.filter(i => i.level === 'warn').length;
+  document.getElementById('diagSummary').innerHTML =
+    nErr ? `<span class="badge err">${nErr} 项不合格</span>` :
+    nWarn ? `<span class="badge warn">${nWarn} 项预警</span>` :
+    `<span class="badge ok">全部合格</span>`;
+
+  const jl = document.getElementById('junctionList');
+  jl.innerHTML = '';
+  junctions.forEach(j => {
+    const li = document.createElement('li');
+    li.className = j.level;
+    const tag = j.level === 'err' ? '刚性' : j.level === 'warn' ? '柔性' : '无';
+    li.innerHTML = `<div class="t">φ = ${j.deg.toFixed(0)}° 衔接处
+        <span class="badge ${j.level}">${tag}冲击</span></div>
+      <div class="d">${j.left} → ${j.right}<br>${j.kind}
+      （v: ${j.vL.toFixed(2)}→${j.vR.toFixed(2)}，a: ${j.aL.toFixed(2)}→${j.aR.toFixed(2)}）</div>`;
+    jl.appendChild(li);
+  });
+
+  document.getElementById('kvStats').innerHTML = `
+    <dt>s₀ = √(r₀²−e²)</dt><dd>${md.s0.toFixed(2)} mm</dd>
+    <dt>推程 αmax</dt><dd>${(md.maxAngRise / D2R).toFixed(2)}° @ ${(md.maxAngRisePhi / D2R).toFixed(1)}°</dd>
+    <dt>回程 αmax</dt><dd>${(md.maxAngRet / D2R).toFixed(2)}° @ ${(md.maxAngRetPhi / D2R).toFixed(1)}°</dd>
+    <dt>外凸 ρmin（理论廓线）</dt><dd>${md.minConv !== null ? md.minConv.toFixed(2) + ' mm' : '—'}</dd>
+    <dt>实际廓线最小曲率半径</dt><dd>${md.minConv !== null ? (md.minConv - md.geom.rr).toFixed(2) + ' mm' : '—'}</dd>
+    <dt>采样密度</dt><dd>${N} 点/周（0.5°）</dd>`;
+}
+
+let lastDiag = null;
+function rebuild() {
+  const geom = readGeom();
+  const defs = segData.map(d => ({ ...d }));
+  const { totalDeg, endLift } = buildSegments(defs);
+  let ok = true;
+  if (!Number.isFinite(geom.rb) || geom.rb <= 0) ok = false;
+  if (!Number.isFinite(geom.e) || geom.e < 0) ok = false;
+  if (!Number.isFinite(geom.rr) || geom.rr <= 0) ok = false;
+  if (geom.e >= geom.rb) ok = false;
+  if (Math.abs(totalDeg - 360) > 1e-9 || Math.abs(endLift) > 1e-9) ok = false;
+
+  if (!ok) {
+    // 仍尝试计算用于展示，但诊断会给出错误项
+    model = computeModel(geom, defs);
+  } else {
+    model = computeModel(geom, defs);
+  }
+  lastDiag = runDiagnostics(model);
+  const junctions = analyzeJunctions(model);
+  renderDiagnostics(model, lastDiag, junctions);
+  drawAll();
+}
+
+/* =====================================================================
+ * 7. 动画循环
+ * ===================================================================== */
+let phiCur = 0;
+let playing = true;
+let lastT = null;
+
+const playBtn = document.getElementById('playBtn');
+const scrub = document.getElementById('scrub');
+
+function drawAll() {
+  if (!model || !model.rows || !lastDiag) return;
+  drawCam(model, phiCur, lastDiag);
+  drawCurves(model, phiCur, lastDiag);
+  const row = rowAt(model, phiCur);
+  document.getElementById('phiText').textContent = (phiCur / D2R).toFixed(1);
+  document.getElementById('sText').textContent = row.s.toFixed(2);
+  document.getElementById('vText').textContent = row.sp.toFixed(2);
+  document.getElementById('aText').textContent = (row.alpha / D2R).toFixed(1);
+  const over = lastDiag.overRise.includes(row) || lastDiag.overRet.includes(row);
+  const flag = document.getElementById('aFlag');
+  flag.innerHTML = over ? '<b style="color:var(--err)">⚠ 压力角超差</b>' : '';
+  scrub.value = Math.max(0, Math.min(N, Math.round(phiCur / TAU * N)));
+}
+
+function tick(t) {
+  if (lastT === null) lastT = t;
+  const dt = Math.min(0.05, (t - lastT) / 1000);
+  lastT = t;
+  if (playing && model) {
+    const rpm = readGeom().rpm || 30;
+    phiCur = (phiCur + rpm / 60 * TAU * dt) % TAU;
+    drawAll();
+  }
+  requestAnimationFrame(tick);
+}
+
+playBtn.addEventListener('click', () => {
+  playing = !playing;
+  playBtn.textContent = playing ? '暂停' : '播放';
+});
+document.getElementById('stepBtn').addEventListener('click', () => {
+  playing = false; playBtn.textContent = '播放';
+  phiCur = (phiCur + TAU / 72) % TAU;   // 5°
+  drawAll();
+});
+scrub.addEventListener('input', () => {
+  playing = false; playBtn.textContent = '播放';
+  phiCur = parseFloat(scrub.value) / N * TAU;
+  drawAll();
+});
+document.getElementById('addSeg').addEventListener('click', () => {
+  if (segData.length >= 10) return;
+  const last = segData[segData.length - 1];
+  segData.push({ type: 'dwell', law: 'cycloid', beta: 30, h: 0 });
+  renderSegTable();
+});
+document.getElementById('rebuild').addEventListener('click', rebuild);
+document.querySelectorAll('[data-preset]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const p = PRESETS[btn.dataset.preset];
+    for (const [k, v] of Object.entries(p.geom)) document.getElementById(k).value = v;
+    segData = structuredClone(p.segs);
+    renderSegTable();
+    phiCur = 0;
+    rebuild();
+  });
+});
+document.getElementById('themeBtn').addEventListener('click', () => {
+  const root = document.documentElement;
+  const dark = root.dataset.theme !== 'dark';
+  root.dataset.theme = dark ? 'dark' : 'light';
+  document.getElementById('themeBtn').textContent = dark ? '切换浅色' : '切换深色';
+  drawAll();
+});
+window.addEventListener('resize', drawAll);
+
+/* ===== 启动 ===== */
+renderSegTable();
+rebuild();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
