@@ -1,0 +1,794 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>凸轮轮廓设计</title>
+<style>
+  :root{
+    --bg:#f4f6fa; --fg:#1c2430; --muted:#5d6b7e; --card:#ffffff; --line:#d8dee8;
+    --accent:#1f5fbf; --accent-soft:#e3edfb; --danger:#c62828; --danger-soft:#fde7e7;
+    --warn:#b26a00; --warn-soft:#fff3e0; --ok:#1b7a3d; --ok-soft:#e4f5ea;
+    --pitch:#1f5fbf; --work:#222; --follower:#0d8a78;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#12161d; --fg:#e6ebf2; --muted:#9aa7b8; --card:#1b222d; --line:#313b49;
+      --accent-soft:#1e2c42; --danger-soft:#3a2020; --warn-soft:#3a2c14; --ok-soft:#17301f;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#12161d; --fg:#e6ebf2; --muted:#9aa7b8; --card:#1b222d; --line:#313b49;
+    --accent-soft:#1e2c42; --danger-soft:#3a2020; --warn-soft:#3a2c14; --ok-soft:#17301f;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--fg);
+    font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 40px max(16px,env(safe-area-inset-left));
+  }
+  header{max-width:1280px;margin:0 auto 18px}
+  h1{font-size:22px;margin:0 0 4px}
+  header p{margin:0;color:var(--muted);font-size:13px}
+  .layout{max-width:1280px;margin:0 auto;display:grid;gap:16px;grid-template-columns:380px 1fr;align-items:start}
+  @media (max-width:980px){.layout{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .card h2{font-size:15px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+  .card h2 .tag{font-weight:400;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:1px 8px}
+  label{font-size:12px;color:var(--muted);display:block;margin-bottom:2px}
+  input,select{
+    width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;
+    background:var(--bg);color:var(--fg);font-size:13px;outline:none;
+  }
+  input:focus,select:focus{border-color:var(--accent)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  .field{margin-bottom:10px}
+  .hint{font-size:11px;color:var(--muted);margin-top:2px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{font-weight:600;color:var(--muted);text-align:left;padding:4px 4px;white-space:nowrap}
+  td{padding:3px 4px;vertical-align:middle}
+  td input,td select{padding:5px 6px;font-size:12.5px;min-width:0}
+  .seg-table input[disabled],.seg-table select[disabled]{opacity:.55}
+  .btn{
+    appearance:none;border:1px solid var(--line);background:var(--card);color:var(--fg);
+    border-radius:8px;padding:7px 14px;font-size:13px;cursor:pointer;
+  }
+  .btn:hover{border-color:var(--accent);color:var(--accent)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{opacity:.9;color:#fff}
+  .btn.danger:hover{border-color:var(--danger);color:var(--danger)}
+  .row-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .msg{border-radius:8px;padding:8px 10px;font-size:12.5px;margin-top:10px;display:none}
+  .msg.show{display:block}
+  .msg.err{background:var(--danger-soft);color:var(--danger);border:1px solid var(--danger)}
+  .msg.ok{background:var(--ok-soft);color:var(--ok);border:1px solid var(--ok)}
+  .canvas-wrap{position:relative;width:100%}
+  canvas{display:block;width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:10px}
+  .anim-bar{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+  .anim-bar input[type=range]{flex:1;min-width:140px}
+  .readout{font-variant-numeric:tabular-nums;font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .readout b{color:var(--fg)}
+  .diag{display:grid;gap:10px}
+  .diag-block{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .diag-block h3{margin:0 0 6px;font-size:13px;display:flex;gap:8px;align-items:center}
+  .badge{font-size:11px;border-radius:99px;padding:1px 8px;font-weight:600;white-space:nowrap}
+  .badge.bad{background:var(--danger-soft);color:var(--danger);border:1px solid var(--danger)}
+  .badge.warn{background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn)}
+  .badge.good{background:var(--ok-soft);color:var(--ok);border:1px solid var(--ok)}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;font-size:12.5px;margin:0}
+  .kv dt{color:var(--muted)}
+  .kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+  .mini-table{width:100%;font-size:12px;margin-top:4px}
+  .mini-table th,.mini-table td{padding:3px 6px;border-bottom:1px solid var(--line)}
+  .mini-table tr:last-child td{border-bottom:none}
+  .right-col{display:grid;gap:16px;min-width:0}
+  details{margin-top:14px;font-size:12.5px;color:var(--muted)}
+  details summary{cursor:pointer;color:var(--accent);font-weight:600}
+  details code{background:var(--accent-soft);padding:1px 5px;border-radius:5px;font-size:11.5px}
+  details ul{padding-left:18px;margin:8px 0}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:8px}
+  .legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+  .theme-btn{float:right}
+  .del-btn{padding:4px 8px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <button class="btn theme-btn" id="themeBtn" type="button">切换深色</button>
+  <h1>凸轮轮廓设计与运动分析</h1>
+  <p>偏置直动滚子从动件盘形凸轮 · 反转法建模 · 纯原生 JavaScript，无任何外部依赖</p>
+</header>
+
+<div class="layout">
+  <!-- ============ 左列：参数与分段 ============ -->
+  <div style="display:grid;gap:16px;min-width:0">
+    <section class="card">
+      <h2>基本参数 <span class="tag">mm / °</span></h2>
+      <div class="grid2">
+        <div class="field">
+          <label>基圆半径 r₀ (mm)</label>
+          <input id="inR0" type="number" value="45" min="1" step="1">
+        </div>
+        <div class="field">
+          <label>偏距 e (mm)，导路在轴心右侧为正</label>
+          <input id="inE" type="number" value="8" step="1">
+        </div>
+        <div class="field">
+          <label>滚子半径 rᵣ (mm)</label>
+          <input id="inRr" type="number" value="10" min="0" step="1">
+        </div>
+        <div class="field">
+          <label>转向</div>
+          <select id="inDir"><option value="ccw">逆时针（标准）</option><option value="cw">顺时针</option></select>
+        </div>
+        <div class="field">
+          <label>许用压力角 [α]升程/停歇</label>
+          <input id="inAP" type="number" value="30" min="1" max="89" step="1">
+          <div class="hint">推程常取 30°</div>
+        </div>
+        <div class="field">
+          <label>许用压力角 [α]回程</label>
+          <input id="inAR" type="number" value="70" min="1" max="89" step="1">
+          <div class="hint">回程常取 70°~80°</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>从动件运动分段 <span class="tag">各段运动角之和须为 360°</span></h2>
+      <table class="seg-table">
+        <thead><tr>
+          <th style="width:22%">段类型</th><th style="width:20%">运动角°</th><th style="width:18%">升程 h</th>
+          <th style="width:30%">运动规律</th><th></th>
+        </tr></thead>
+        <tbody id="segBody"></tbody>
+        <tfoot><tr><td colspan="4" style="padding-top:6px">
+          <span id="angleSum" class="hint"></span>
+        </td><td style="text-align:right;padding-top:6px"></td></tr></tfoot>
+      </table>
+      <div class="row-actions">
+        <button class="btn" id="addSeg" type="button">＋ 添加段</button>
+        <button class="btn" id="resetSeg" type="button">恢复默认分段</button>
+      </div>
+      <div class="msg err" id="valMsg"></div>
+      <div class="msg ok" id="okMsg"></div>
+    </section>
+
+    <section class="card">
+      <h2>诊断结论</h2>
+      <div class="diag" id="diagBox"></div>
+    </section>
+  </div>
+
+  <!-- ============ 右列：图形 ============ -->
+  <div class="right-col">
+    <section class="card">
+      <h2>凸轮轮廓与传动演示 <span class="tag">反转法</span></h2>
+      <div class="canvas-wrap"><canvas id="camCanvas"></canvas></div>
+      <div class="legend">
+        <span><i style="background:var(--pitch)"></i>理论廓线（滚子中心轨迹）</span>
+        <span><i style="background:#222"></i>实际廓线（凸轮工作轮廓）</span>
+        <span><i style="background:#0d8a78"></i>滚子与从动件</span>
+        <span><i style="background:#c62828"></i>压力角超标位置</span>
+      </div>
+      <div class="anim-bar">
+        <button class="btn primary" id="playBtn" type="button">▶ 播放</button>
+        <label style="margin:0">转速
+          <input type="range" id="speed" min="30" max="720" value="150" step="10" style="width:110px">
+        </label>
+        <input type="range" id="scrub" min="0" max="360" value="0" step="0.5">
+        <span class="readout">θ=<b id="outTh">0.0°</b>　s=<b id="outS">0.00</b>　α=<b id="outA">0.00°</b></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>从动件运动线图 <span class="tag">s – ds/dθ – d²s/dθ²</span></h2>
+      <div class="canvas-wrap"><canvas id="chartCanvas"></canvas></div>
+      <div class="legend">
+        <span><i style="background:#1f5fbf"></i>位移 s (mm)</span>
+        <span><i style="background:#b26a00"></i>类速度 ds/dθ</span>
+        <span><i style="background:#7b3fb8"></i>类加速度 d²s/dθ²</span>
+        <span><i style="background:#999;height:9px;width:9px;border-radius:50%"></i>当前转角位置</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <details>
+        <summary>计算公式与建模约定（教学参考）</summary>
+        <ul>
+          <li>坐标系：凸轮回转中心为原点，x 轴沿偏距方向指向导路，y 轴沿从动件运动方向向上；凸轮逆时针回转，对整个机构施加公共反转角速度。</li>
+          <li>初始位置滚子中心到轴心距离 <code>s₀ = √(r₀² − e²)</code>（要求 r₀ &gt; |e|）。</li>
+          <li>理论廓线（滚子中心轨迹，反转角 θ）：<code>x = e·cosθ + (s₀+s)·sinθ</code>，<code>y = −e·sinθ + (s₀+s)·cosθ</code>。</li>
+          <li>压力角：<code>tan α = |ds/dθ − e| / (s₀ + s)</code>；径向从动件 e=0 时退化为 <code>tan α = (ds/dθ)/(s₀+s)</code>。</li>
+          <li>实际廓线为理论廓线的内等距曲线：<code>(xw, yw) = (x,y) + rᵣ·(y′,−x′)/√(x′²+y′²)</code>。</li>
+          <li>曲率半径（数值求导）：<code>ρ = (x′²+y′²)^(3/2) / (x′y″−y′x″)</code>；凸部 ρ 取负，其绝对值 |ρ| 的最小值即理论廓线最小曲率半径 ρmin。</li>
+          <li>失真判据：<code>rᵣ ≥ ρmin</code> 时凸轮实际廓线变尖或交叉（运动失真），设计上一般要求 rᵣ ≤ 0.8 ρmin。</li>
+          <li>冲击判据：分段衔接处速度（ds/dθ）突变 → 刚性冲击；速度连续而加速度（d²s/dθ²）突变 → 柔性冲击。</li>
+        </ul>
+      </details>
+    </section>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+ * 凸轮轮廓设计 —— 纯原生 JS
+ * 建模约定：凸轮逆时针回转；偏距 e>0 表示导路在轴心右侧；
+ * 凸轮轴心为原点，x 向右、y 向上；反转法求廓线。
+ * ===================================================================== */
+
+const N = 3600;                         // 一周采样点数（0.1°/点）
+const DEG = Math.PI / 180;
+const LAW_NAME = {uniform:"等速", parabolic:"等加速等减速", harmonic:"简谐（余弦）", cycloid:"摆线"};
+const TYPE_NAME = {dwell:"停歇", rise:"升程", return:"回程"};
+
+/* ---------- 四种运动规律（局部 t∈[0,1]，返回 y, dy/dt, d²y/dt²） ---------- */
+function law(kind, t){
+  if(kind==="uniform") return {y:t, dy:1, d2y:0};
+  if(kind==="parabolic"){
+    if(t<=0.5) return {y:2*t*t, dy:4*t, d2y:4};
+    const u=1-t;
+    return {y:1-2*u*u, dy:4*u, d2y:-4};
+  }
+  if(kind==="harmonic"){
+    return {y:0.5*(1-Math.cos(Math.PI*t)), dy:(Math.PI/2)*Math.sin(Math.PI*t), d2y:(Math.PI*Math.PI/2)*Math.cos(Math.PI*t)};
+  }
+  // cycloid 摆线
+  return {y:t-Math.sin(2*Math.PI*t)/(2*Math.PI), dy:1-Math.cos(2*Math.PI*t), d2y:2*Math.PI*Math.sin(2*Math.PI*t)};
+}
+
+/* ---------- 分段定义 ---------- */
+function defaultSegments(){
+  return [
+    {type:"dwell",  beta:60,  h:0,  motion:"harmonic"},
+    {type:"rise",   beta:120, h:20, motion:"harmonic"},
+    {type:"dwell",  beta:30,  h:0,  motion:"harmonic"},
+    {type:"return", beta:150, h:20, motion:"cycloid"},
+  ];
+}
+let segments = defaultSegments();
+
+/* 单段在局部 t 处的 s, ds/dθ, d²s/dθ²（θ 以弧度计） */
+function segEval(seg, level0, t){
+  const beta = seg.beta*DEG;
+  if(seg.type==="dwell") return {s:level0, v:0, a:0};
+  const L = law(seg.motion, t);
+  if(seg.type==="rise"){
+    return {s:level0+seg.h*L.y, v:seg.h/beta*L.dy, a:seg.h/(beta*beta)*L.d2y};
+  }
+  // 回程：y 从 0→1，位移从 level0 降到 level0−h，类速度/类加速度整体反号
+  return {s:level0-seg.h*L.y, v:-seg.h/beta*L.dy, a:-seg.h/(beta*beta)*L.d2y};
+}
+/* 段端点单侧值，side: 0=始端, 1=末端 */
+function segSide(seg, level0, side){
+  const t = side?1:0;
+  return segEval(seg, level0, t);
+}
+
+/* ---------- 全局状态 ---------- */
+let model = null;          // 计算结果
+let thetaDeg = 0;          // 动画当前转角
+let playing = false;
+let lastTs = 0;
+
+/* ================= 建模与计算 ================= */
+function build(){
+  const r0 = parseFloat($("inR0").value);
+  const e  = parseFloat($("inE").value);
+  const rr = parseFloat($("inRr").value);
+  const aP = parseFloat($("inAP").value);
+  const aR = parseFloat($("inAR").value);
+  const cw = $("inDir").value==="cw";
+  const err = validate(r0,e,rr,aP,aR);
+  const valMsg=$("valMsg"), okMsg=$("okMsg");
+  if(err){
+    valMsg.textContent = "输入有误：" + err;
+    valMsg.classList.add("show"); okMsg.classList.remove("show");
+    return null;
+  }
+  valMsg.classList.remove("show");
+
+  /* 角度边界与段内起始高度 */
+  const bounds=[0]; let acc=0; const levels=[0];
+  for(const sg of segments){
+    acc += sg.beta;
+    bounds.push(acc);
+    const lv = levels[levels.length-1];
+    levels.push(sg.type==="rise" ? lv+sg.h : sg.type==="return" ? lv-sg.h : lv);
+  }
+  const s0 = Math.sqrt(r0*r0-e*e);
+  const th=[], sArr=[], vArr=[], aArr=[], segId=[];
+  for(let i=0;i<=N;i++){
+    const ang = 2*Math.PI*i/N;                 // 反转角（弧度）
+    const deg = 360*i/N;
+    let k=0; while(k<segments.length-1 && deg>=bounds[k+1]-1e-9) k++;
+    const local = Math.min(1, Math.max(0,(deg-bounds[k])/segments[k].beta));
+    const r = segEval(segments[k], levels[k], local);
+    th.push(ang); sArr.push(r.s); vArr.push(r.v); aArr.push(r.a); segId.push(k);
+  }
+
+  /* 理论廓线、导数值、实际廓线、压力角、曲率 */
+  const pitch=[], work=[], alpha=[], rho=[];
+  for(let i=0;i<=N;i++){
+    const t=th[i], u=s0+sArr[i], ds=vArr[i], d2s=aArr[i];
+    const c=Math.cos(t), sn=Math.sin(t);
+    const x=e*c+u*sn,  y=-e*sn+u*c;
+    const xp=(ds-e)*sn+u*c,  yp=(ds-e)*c-u*sn;
+    const xpp=d2s*sn+(2*ds-e)*c-u*sn;
+    const ypp=d2s*c-(2*ds-e)*sn-u*c;
+    const vlen=Math.hypot(xp,yp);
+    // 内等距曲线（凸轮廓线为滚子中心轨迹的内法向等距线）
+    const xw=x+rr*yp/vlen, yw=y-rr*xp/vlen;
+    pitch.push({x,y}); work.push({x:xw,y:yw});
+    alpha.push(Math.atan2(Math.abs(ds-e), u));
+    const cross=xp*ypp-yp*xpp;
+    rho.push(vlen*vlen*vlen/cross);           // 带符号：负=凸部，正=凹部
+  }
+
+  /* 压力角超标区间（按段类型取许用值；0°/360° 环绕的两段合并为一条） */
+  const overRuns=[]; let run=null;
+  let alphaMax=0, alphaMaxDegI=0;
+  for(let i=0;i<=N;i++){
+    const ad=alpha[i]/DEG;
+    if(ad>alphaMax){alphaMax=ad;alphaMaxDegI=i;}
+    const allow = segments[segId[i]].type==="return" ? aR : aP;
+    if(ad>allow+1e-9){
+      const d=360*i/N;
+      if(!run) run={start:d,end:d,max:ad,allow};
+      else {run.end=d;run.max=Math.max(run.max,ad);run.allow=Math.min(run.allow,allow);}
+    }else if(run){overRuns.push(run);run=null;}
+  }
+  if(run) overRuns.push(run);
+  if(overRuns.length>=2){
+    const first=overRuns[0], last=overRuns[overRuns.length-1];
+    if(first.start<1e-6 && last.end>360-1e-6){
+      first.start=last.start-360;
+      first.max=Math.max(first.max,last.max);
+      first.allow=Math.min(first.allow,last.allow);
+      overRuns.pop();
+    }
+  }
+
+  /* 最小曲率半径（凸部）与失真判断 */
+  let rhoMin=Infinity, rhoI=-1, rhoConcMin=Infinity;
+  for(let i=0;i<=N;i++){
+    if(rho[i]<0 && -rho[i]<rhoMin){rhoMin=-rho[i];rhoI=i;}
+    if(rho[i]>0 && rho[i]<rhoConcMin) rhoConcMin=rho[i];
+  }
+  let workMinR=Infinity;
+  for(const p of work) workMinR=Math.min(workMinR, Math.hypot(p.x,p.y));
+
+  /* 衔接处冲击分析（含 0°/360° 环绕接头） */
+  const impacts=[];
+  const tolV = 1e-6*Math.max(1,...vArr.map(Math.abs));
+  const tolA = 1e-6*Math.max(1,...aArr.map(Math.abs));
+  const M=segments.length;
+  for(let j=0;j<M;j++){
+    const left=segments[(j-1+M)%M], right=segments[j];
+    const vL=segSide(left, levels[(j-1+M)%M], 1).v;
+    const vR=segSide(right, levels[j], 0).v;
+    const aL=segSide(left, levels[(j-1+M)%M], 1).a;
+    const aR=segSide(right, levels[j], 0).a;
+    let verdict, cls;
+    if(Math.abs(vL-vR)>tolV){verdict="刚性冲击";cls="bad";}
+    else if(Math.abs(aL-aR)>tolA){verdict="柔性冲击";cls="warn";}
+    else {verdict="速度、加速度均连续";cls="good";}
+    impacts.push({angle:bounds[j], at:`${TYPE_NAME[left.type]}→${TYPE_NAME[right.type]}`,
+      vL,vR,aL,aR,verdict,cls,kind:"junction"});
+  }
+  /* 段内特征点：等加速等减速中点加速度变号（柔性）；等速段全程 a=0 */
+  segments.forEach((sg,k)=>{
+    if(sg.motion==="parabolic" && sg.type!=="dwell"){
+      const mid=bounds[k]+sg.beta/2;
+      const r=segSide(sg, levels[k], 0);
+      const sgn=sg.type==="rise"?1:-1;
+      const mag=4*sg.h/((sg.beta*DEG)**2);   // 抛物线规律 d²s/dθ² 幅值
+      impacts.push({angle:mid, at:`${TYPE_NAME[sg.type]}段内（等加速→等减速）`,
+        vL:r.v,vR:r.v,aL:sgn*mag,aR:-sgn*mag,
+        verdict:"柔性冲击（加速度变号）",cls:"warn",kind:"inner"});
+    }
+  });
+  impacts.sort((a,b)=>a.angle-b.angle);
+
+  okMsg.textContent = `计算完成：${N+1} 个采样点，最大压力角 ${alphaMax.toFixed(2)}°，理论廓线最小曲率半径 ${isFinite(rhoMin)?rhoMin.toFixed(2)+" mm":"无凸部"}`;
+  okMsg.classList.add("show");
+
+  model = {r0,e,rr,s0,cw,aP,aR,bounds,levels,th,s:sArr,v:vArr,a:aArr,segId,
+    pitch,work,alpha,rho,overRuns,alphaMax,alphaMaxDegI,rhoMin,rhoI,rhoConcMin,workMinR,impacts};
+  renderDiagnostics();
+  drawChartStatic();
+  drawCam();
+  return model;
+}
+
+function validate(r0,e,rr,aP,aR){
+  if(!(r0>0)) return "基圆半径必须为正数";
+  if(!(rr>=0)) return "滚子半径不能为负";
+  if(r0<=Math.abs(e)) return "基圆半径必须大于偏距绝对值（r₀ > |e|），否则 s₀=√(r₀²−e²) 无实数解";
+  if(!(aP>0&&aP<90&&aR>0&&aR<90)) return "许用压力角应在 0°~90° 之间";
+  if(segments.length<1) return "至少需要一个运动段";
+  let sum=0, level=0, minLevel=0;
+  for(const sg of segments){
+    if(!(sg.beta>0)) return "存在运动角为 0 或非数值的段，请删除或修改";
+    sum+=sg.beta;
+    if(sg.type==="rise"){ if(!(sg.h>0)) return "升程段的升程 h 必须大于 0"; level+=sg.h; }
+    if(sg.type==="return"){ if(!(sg.h>0)) return "回程段的升程 h 必须大于 0"; level-=sg.h; }
+    minLevel=Math.min(minLevel,level);
+  }
+  if(Math.abs(sum-360)>1e-6) return `各段运动角之和为 ${sum}°，必须等于 360°`;
+  if(minLevel<-1e-9) return "运动过程中从动件位移出现负值，请检查回程段升程是否超过当前高度";
+  if(Math.abs(level)>1e-6) return `一周结束后从动件高度为 ${level.toFixed(3)} mm，升程总量与回程总量必须相等（回到起点）`;
+  return null;
+}
+
+/* ================= 诊断面板 ================= */
+function renderDiagnostics(){
+  const m=model, box=$("diagBox"); box.innerHTML="";
+  /* 压力角 */
+  const aBadge = m.overRuns.length
+    ? `<span class="badge bad">超标 ${m.overRuns.length} 处</span>`
+    : `<span class="badge good">全程合格</span>`;
+  let overHtml = m.overRuns.length ? "<table class='mini-table'><tr><th>区间(°)</th><th>段类型</th><th>αmax</th><th>许用值</th></tr>"
+    + m.overRuns.map(r=>{
+      const mid=((r.start+r.end)/2+360)%360, k=segAtDeg(mid);
+      const fmt=d=>d<0?(d+360).toFixed(1):d.toFixed(1);
+      return `<tr><td>${fmt(r.start)} ~ ${fmt(r.end)}${r.start<0?"（跨 0°）":""}</td><td>${TYPE_NAME[segments[k].type]}</td><td style="color:var(--danger);font-weight:600">${r.max.toFixed(2)}°</td><td>${r.allow}°</td></tr>`;
+    }).join("")+"</table>"
+    : `<div class="hint">所有位置压力角均未超过许用值。</div>`;
+  box.appendChild(block(`压力角检验 ${aBadge}`,
+    `<dl class="kv"><dt>全程最大压力角</dt><dd>${m.alphaMax.toFixed(2)}°（θ=${(360*m.alphaMaxDegI/N).toFixed(1)}°）</dd></dl>${overHtml}`));
+
+  /* 曲率与失真 */
+  const distort = m.rr>=m.rhoMin-1e-9;
+  const cBadge = m.rr===0 ? `<span class="badge good">尖顶从动件</span>`
+    : distort ? `<span class="badge bad">运动失真</span>`
+    : m.rr>0.8*m.rhoMin ? `<span class="badge warn">偏大约束</span>`
+    : `<span class="badge good">满足要求</span>`;
+  const cHtml = `<dl class="kv">
+    <dt>理论廓线最小曲率半径 ρmin</dt><dd>${isFinite(m.rhoMin)?m.rhoMin.toFixed(2)+" mm":"无凸部"}（θ=${m.rhoI>=0?(360*m.rhoI/N).toFixed(1)+"°":"—"}）</dd>
+    <dt>滚子半径 rᵣ</dt><dd>${m.rr.toFixed(2)} mm</dd>
+    <dt>实际廓线最小向径</dt><dd>${m.workMinR.toFixed(2)} mm</dd>
+    <dt>经验约束 rᵣ ≤ 0.8ρmin</dt><dd>${(0.8*m.rhoMin).toFixed(2)} mm</dd></dl>
+    <div class="hint" style="margin-top:6px">${
+      m.rr===0 ? "滚子半径为 0，按尖顶从动件处理，实际廓线即理论廓线。"
+      : distort ? "rᵣ ≥ ρmin：实际廓线在此处变尖或交叉，刀具加工会产生根切，从动件运动失真，必须减小滚子半径或增大基圆半径。"
+      : m.rr>0.8*m.rhoMin ? "未失真但 rᵣ 超过 0.8ρmin 的经验上限，工程上建议减小滚子半径或增大基圆半径。"
+      : "rᵣ < 0.8ρmin，廓线光滑无失真风险。"}</div>`;
+  box.appendChild(block(`曲率与运动失真 ${cBadge}`, cHtml));
+
+  /* 冲击 */
+  const rigid = m.impacts.filter(x=>x.cls==="bad").length;
+  const flex  = m.impacts.filter(x=>x.cls==="warn").length;
+  const iBadge = rigid ? `<span class="badge bad">刚性 ${rigid} 处</span>`
+    : flex ? `<span class="badge warn">柔性 ${flex} 处</span>`
+    : `<span class="badge good">无冲击</span>`;
+  const iHtml = "<table class='mini-table'><tr><th>位置 θ</th><th>衔接</th><th>速度连续?</th><th>加速度连续?</th><th>结论</th></tr>"
+    + m.impacts.map(im=>`<tr>
+        <td>${im.angle.toFixed(1)}°${im.kind==="inner"?"（段内）":""}</td>
+        <td>${im.at}</td>
+        <td>${Math.abs(im.vL-im.vR)<=1e-6*Math.max(1,...m.v.map(Math.abs))?"是":"否"}</td>
+        <td>${Math.abs(im.aL-im.aR)<=1e-6*Math.max(1,...m.a.map(Math.abs))?"是":"否"}</td>
+        <td><span class="badge ${im.cls}">${im.verdict}</span></td></tr>`).join("")
+    + "</table>";
+  box.appendChild(block(`衔接处冲击分析 ${iBadge}`, iHtml));
+}
+function block(title, inner){
+  const d=document.createElement("div"); d.className="diag-block";
+  d.innerHTML=`<h3>${title}</h3>${inner}`; return d;
+}
+function segAtDeg(deg){
+  let k=0; while(k<segments.length-1 && deg>=model.bounds[k+1]-1e-9) k++; return k;
+}
+
+/* ================= 画布工具 ================= */
+function setupCanvas(cv){
+  const dpr=window.devicePixelRatio||1;
+  const w=cv.clientWidth, h=Math.round(cv.clientWidth*cv.dataset.ratio);
+  cv.width=w*dpr; cv.height=h*dpr;
+  const ctx=cv.getContext("2d"); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx,w,h};
+}
+function fitDpr(){ drawChartStatic(); drawCam(); }
+
+/* ================= 凸轮视图 ================= */
+function drawCam(){
+  const cv=$("camCanvas"); cv.dataset.ratio="0.82";
+  const {ctx,w,h}=setupCanvas(cv);
+  if(!model) return;
+  const m=model;
+  ctx.clearRect(0,0,w,h);
+  const cx=w/2, cy=h*0.55;
+  const maxR=Math.max(...m.pitch.map(p=>Math.hypot(p.x,p.y)))+m.rr+14;
+  const sc=Math.min(w,h*0.92)/(2*maxR);
+  const X=x=>cx+x*sc, Y=y=>cy-y*sc;
+  const ang = thetaDeg*DEG*(m.cw?-1:1);
+
+  /* 网格与坐标轴 */
+  drawGrid(ctx,cx,cy,w,h,sc);
+  ctx.save();
+  ctx.strokeStyle="#c3ccd9"; ctx.fillStyle="#8a97a6"; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(12,cy); ctx.lineTo(w-12,cy); ctx.moveTo(w-18,cy-4); ctx.lineTo(w-12,cy); ctx.lineTo(w-18,cy+4); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx,h-10); ctx.lineTo(cx,10); ctx.moveTo(cx-4,16); ctx.lineTo(cx,10); ctx.lineTo(cx+4,16); ctx.stroke();
+  ctx.font="11px sans-serif"; ctx.fillText("x",w-10,cy-6); ctx.fillText("y",cx+7,14);
+
+  /* 基圆、偏距圆（切于导路的辅助圆） */
+  ctx.strokeStyle="#9aa7b8"; ctx.setLineDash([5,4]);
+  ctx.beginPath(); ctx.arc(cx,cy,m.r0*sc,0,7); ctx.stroke();
+  ctx.setLineDash([2,3]);
+  ctx.beginPath(); ctx.arc(cx,cy,Math.abs(m.e)*sc,0,7); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle="#8a97a6"; ctx.fillText("基圆 r₀", X(m.r0*0.72), Y(m.r0*0.72)-4);
+
+  /* 凸轮整体随反转角旋转 */
+  ctx.save(); ctx.translate(cx,cy); ctx.rotate(-ang); ctx.translate(-cx,-cy);
+
+  /* 凸轮实际廓线填色 */
+  ctx.beginPath();
+  m.work.forEach((p,i)=> i?ctx.lineTo(X(p.x),Y(p.y)):ctx.moveTo(X(p.x),Y(p.y)));
+  ctx.closePath();
+  ctx.fillStyle="rgba(31,95,191,0.13)"; ctx.fill();
+  ctx.strokeStyle="#222"; ctx.lineWidth=2; ctx.stroke();
+
+  /* 理论廓线 */
+  ctx.beginPath();
+  m.pitch.forEach((p,i)=> i?ctx.lineTo(X(p.x),Y(p.y)):ctx.moveTo(X(p.x),Y(p.y)));
+  ctx.closePath();
+  ctx.strokeStyle="#1f5fbf"; ctx.lineWidth=1.4; ctx.setLineDash([6,4]); ctx.stroke(); ctx.setLineDash([]);
+
+  /* 压力角超标位置（理论廓线上红点 + 实际廓线红段） */
+  ctx.fillStyle="#c62828";
+  for(const r of m.overRuns){
+    const i0=Math.round(r.start/360*N), i1=Math.round(r.end/360*N);
+    for(let i=i0;i<=i1;i+=4){ ctx.beginPath(); ctx.arc(X(m.pitch[i].x),Y(m.pitch[i].y),2.4,0,7); ctx.fill(); }
+  }
+  /* 最小曲率点 */
+  if(m.rhoI>=0){
+    const p=m.pitch[m.rhoI];
+    ctx.strokeStyle="#b26a00"; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.arc(X(p.x),Y(p.y),5,0,7); ctx.stroke();
+    ctx.fillStyle="#b26a00"; ctx.fillText("ρmin", X(p.x)+7, Y(p.y)-7);
+  }
+  /* 回转中心标记（随凸轮旋转的十字） */
+  ctx.strokeStyle="#555"; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(cx-6,cy); ctx.lineTo(cx+6,cy); ctx.moveTo(cx,cy-6); ctx.lineTo(cx+0,cy+6); ctx.stroke();
+  ctx.restore();
+
+  /* ===== 固定坐标系中的从动件 ===== */
+  const idx=Math.round(thetaDeg/360*N);
+  const sCur=m.s[idx], rollerY=m.s0+sCur;
+  const rx=X(m.e), ry=Y(rollerY);
+
+  /* 导路（导轨） */
+  ctx.strokeStyle="#7d8a99"; ctx.lineWidth=1; ctx.setLineDash([4,3]);
+  ctx.beginPath(); ctx.moveTo(rx,10); ctx.lineTo(rx,h-10); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle="#8a97a6"; ctx.fillText("导路 x=e", rx+6, 22);
+
+  /* 从动件滑杆（向上延伸出画面） */
+  ctx.strokeStyle="#0d8a78"; ctx.lineWidth=4; ctx.lineCap="round";
+  ctx.beginPath(); ctx.moveTo(rx,ry); ctx.lineTo(rx,8); ctx.stroke();
+  ctx.lineCap="butt";
+
+  /* 接触点（实际廓线上，固定系：凸轮转过 ang，廓线点按 R(-ang) 换算） */
+  const wc=m.work[idx], pc=m.pitch[idx];
+  const wfx=wc.x*Math.cos(ang)+wc.y*Math.sin(ang);
+  const wfy=-wc.x*Math.sin(ang)+wc.y*Math.cos(ang);
+  const cpx=X(wfx), cpy=Y(wfy);
+
+  /* 法线（接触点→滚子中心） */
+  const nx=(m.e-wfx), ny=(rollerY-wfy), nl=Math.hypot(nx,ny);
+  ctx.strokeStyle="#c62828"; ctx.lineWidth=1.4;
+  ctx.beginPath(); ctx.moveTo(cpx,cpy); ctx.lineTo(rx,ry); ctx.stroke();
+
+  /* 滚子 */
+  ctx.beginPath(); ctx.arc(rx,ry,m.rr*sc,0,7);
+  ctx.fillStyle="rgba(13,138,120,0.18)"; ctx.fill();
+  ctx.strokeStyle="#0d8a78"; ctx.lineWidth=2; ctx.stroke();
+  ctx.beginPath(); ctx.arc(rx,ry,2,0,7); ctx.fillStyle="#0d8a78"; ctx.fill();
+
+  /* 压力角圆弧：从动件轴线（竖直向下）与法线的夹角 */
+  const aDeg=m.alpha[idx]/DEG;
+  const arcR=26;
+  const downAng=Math.PI/2;                                  // 屏幕坐标竖直向下
+  const nAng=Math.atan2((cpy-ry),(cpx-rx));                // 指向接触点的法线角
+  ctx.strokeStyle="#c62828"; ctx.lineWidth=1.6;
+  ctx.beginPath(); ctx.arc(rx,ry,arcR,Math.min(downAng,nAng),Math.max(downAng,nAng)); ctx.stroke();
+  const midA=(downAng+nAng)/2;
+  const over = aDeg > (segments[m.segId[idx]].type==="return"?m.aR:m.aP);
+  ctx.fillStyle=over?"#c62828":"#444";
+  ctx.font="bold 12px sans-serif";
+  ctx.fillText("α="+aDeg.toFixed(1)+"°", rx+arcR*Math.cos(midA)+5, ry+arcR*Math.sin(midA)+4);
+
+  /* 转角标注 */
+  ctx.fillStyle="#5d6b7e"; ctx.font="12px sans-serif";
+  ctx.fillText(`反转角 θ=${thetaDeg.toFixed(1)}°　位移 s=${sCur.toFixed(2)} mm`, 14, h-14);
+  $("outTh").textContent=thetaDeg.toFixed(1)+"°";
+  $("outS").textContent=sCur.toFixed(2);
+  $("outA").textContent=aDeg.toFixed(2)+"°";
+}
+function drawGrid(ctx,cx,cy,w,h,sc){
+  ctx.strokeStyle="#eef1f6"; ctx.lineWidth=1;
+  const step=20*sc;
+  for(let x=cx%step;x<w;x+=step){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}
+  for(let y=cy%step;y<h;y+=step){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+}
+
+/* ================= 运动线图 ================= */
+let chartOff=null;
+function drawChartStatic(){
+  const cv=$("chartCanvas"); cv.dataset.ratio="0.62";
+  const {ctx,w,h}=setupCanvas(cv);
+  const off=document.createElement("canvas");
+  const dpr=window.devicePixelRatio||1;
+  off.width=cv.width; off.height=cv.height;
+  const o=off.getContext("2d"); o.setTransform(dpr,0,0,dpr,0,0);
+  chartOff=off;
+  if(!model) return;
+  const m=model;
+  const padL=58, padR=14, top=22, gap=26, bottom=20;
+  const ph=(h-top-bottom-gap*2)/3;
+  const panels=[
+    {y0:top,                 data:m.s, color:"#1f5fbf", name:"位移 s (mm)"},
+    {y0:top+ph+gap,          data:m.v, color:"#b26a00", name:"类速度 ds/dθ (mm/rad)"},
+    {y0:top+(ph+gap)*2,      data:m.a, color:"#7b3fb8", name:"类加速度 d²s/dθ² (mm/rad²)"},
+  ];
+  const x0=padL, x1=w-padR;
+  const X=i=>x0+(x1-x0)*i/N;
+
+  /* 分段底色与边界 */
+  segments.forEach((sg,k)=>{
+    const xa=X(m.bounds[k]/360*N), xb=X(m.bounds[k+1]/360*N);
+    o.fillStyle=k%2?"rgba(31,95,191,0.055)":"rgba(31,95,191,0.10)";
+    o.fillRect(xa,top,xb-xa,h-top-8);
+    o.fillStyle="#5d6b7e"; o.font="11px sans-serif";
+    o.fillText(`${k+1}.${TYPE_NAME[sg.type]}${sg.type==="dwell"?"":"/"+LAW_NAME[sg.motion]}`, xa+5, top+12);
+  });
+  panels.forEach((p,k)=>{
+    const y0=p.y0;
+    /* 零轴与边框 */
+    o.strokeStyle="#d8dee8"; o.lineWidth=1;
+    o.strokeRect(x0,y0,x1-x0,ph);
+    const vals=p.data, mn=Math.min(0,...vals), mx=Math.max(0,...vals);
+    const span=(mx-mn)||1;
+    const Y=v=>y0+ph-(v-mn)/span*ph;
+    o.strokeStyle="#9aa7b8"; o.setLineDash([4,3]);
+    o.beginPath(); o.moveTo(x0,Y(0)); o.lineTo(x1,Y(0)); o.stroke(); o.setLineDash([]);
+    o.fillStyle="#5d6b7e"; o.font="10.5px sans-serif";
+    o.fillText(mx.toFixed(2), 6, Y(mx)+4); o.fillText(mn.toFixed(2), 6, Y(mn)+4);
+    o.save(); o.translate(14,y0+ph/2); o.rotate(-Math.PI/2);
+    o.fillText(p.name,0,0); o.restore();
+    /* 曲线 */
+    o.strokeStyle=p.color; o.lineWidth=1.6; o.beginPath();
+    vals.forEach((v,i)=> i?o.lineTo(X(i),Y(v)):o.moveTo(X(i),Y(v)));
+    o.stroke();
+    p._Y=Y;
+  });
+  /* x 轴刻度 */
+  o.fillStyle="#5d6b7e"; o.font="10.5px sans-serif";
+  for(let d=0;d<=360;d+=30){ o.fillText(d+"°", X(d/360*N)-7, h-2); }
+  /* 冲击位置标记（在位移图顶部） */
+  m.impacts.forEach(im=>{
+    const x=X(im.angle/360*N);
+    o.strokeStyle=im.cls==="bad"?"#c62828":im.cls==="warn"?"#b26a00":"#1b7a3d";
+    o.setLineDash([3,3]); o.lineWidth=1.2;
+    o.beginPath(); o.moveTo(x,top); o.lineTo(x,h-10); o.stroke(); o.setLineDash([]);
+  });
+  chartOff._panels=panels; chartOff._X=X;
+  drawChartFrame();
+}
+function drawChartFrame(){
+  const cv=$("chartCanvas");
+  const ctx=cv.getContext("2d"); const w=cv.clientWidth, h=cv.clientHeight;
+  ctx.clearRect(0,0,w,h);
+  if(!chartOff||!model) return;
+  ctx.drawImage(chartOff,0,0,w,h);
+  const X=chartOff._X, idx=Math.round(thetaDeg/360*N);
+  const x=X(idx);
+  ctx.strokeStyle="#333"; ctx.lineWidth=1.2;
+  ctx.beginPath(); ctx.moveTo(x,18); ctx.lineTo(x,h-12); ctx.stroke();
+  chartOff._panels.forEach(p=>{
+    ctx.beginPath(); ctx.arc(x,p._Y(p.data[idx]),4,0,7);
+    ctx.fillStyle="#fff"; ctx.fill(); ctx.strokeStyle=p.color; ctx.lineWidth=2; ctx.stroke();
+  });
+}
+
+/* ================= 动画 ================= */
+function tick(ts){
+  if(!playing) return;
+  if(!lastTs) lastTs=ts;
+  const dt=(ts-lastTs)/1000; lastTs=ts;
+  thetaDeg += parseFloat($("speed").value)*dt;
+  if(thetaDeg>=360) thetaDeg-=360;
+  $("scrub").value=thetaDeg;
+  drawCam(); drawChartFrame();
+  requestAnimationFrame(tick);
+}
+function setPlay(v){
+  playing=v;
+  $("playBtn").textContent=v?"⏸ 暂停":"▶ 播放";
+  if(v){lastTs=0;requestAnimationFrame(tick);}
+}
+
+/* ================= 分段表 UI ================= */
+function renderSegTable(){
+  const body=$("segBody"); body.innerHTML="";
+  let level=0;
+  segments.forEach((sg,k)=>{
+    const startLv=level;
+    if(sg.type==="rise") level+=sg.h; else if(sg.type==="return") level-=sg.h;
+    const tr=document.createElement("tr");
+    tr.innerHTML=`
+      <td><select data-k="${k}" data-f="type">
+        ${Object.keys(TYPE_NAME).map(t=>`<option value="${t}"${t===sg.type?" selected":""}>${TYPE_NAME[t]}</option>`).join("")}
+      </select></td>
+      <td><input data-k="${k}" data-f="beta" type="number" min="0" step="1" value="${sg.beta}"></td>
+      <td><input data-k="${k}" data-f="h" type="number" min="0" step="1" value="${sg.type==="dwell"?"":sg.h}" ${sg.type==="dwell"?"disabled":""} placeholder="${sg.type==="dwell"?"—":""}"></td>
+      <td><select data-k="${k}" data-f="motion" ${sg.type==="dwell"?"disabled":""}>
+        ${Object.keys(LAW_NAME).map(t=>`<option value="${t}"${t===sg.motion?" selected":""}>${LAW_NAME[t]}</option>`).join("")}
+      </select></td>
+      <td style="text-align:right"><button class="btn danger del-btn" data-del="${k}" type="button">删</button></td>`;
+    body.appendChild(tr);
+  });
+  updateAngleSum();
+}
+function onSegInput(ev){
+  const t=ev.target;
+  if(t.dataset.del!==undefined){
+    segments.splice(+t.dataset.del,1); renderSegTable(); scheduleBuild(); return;
+  }
+  const k=+t.dataset.k, f=t.dataset.f;
+  if(k===undefined||!f) return;
+  if(f==="type"||f==="motion") segments[k][f]=t.value;
+  else segments[k][f]=parseFloat(t.value)||0;
+  if(ev.type==="change") renderSegTable();   // 下拉框变更后刷新禁用态与高度链
+  else updateAngleSum();
+  scheduleBuild();
+}
+function updateAngleSum(){
+  const sum=segments.reduce((a,b)=>a+(parseFloat(b.beta)||0),0);
+  const body=$("segBody");
+  let level=0; const chain=segments.map((sg,k)=>{
+    const a=level.toFixed(1);
+    if(sg.type==="rise") level+=sg.h; else if(sg.type==="return") level-=sg.h;
+    return `${a}→${level.toFixed(1)}`;
+  });
+  $("angleSum").innerHTML=`运动角合计：<b style="color:${Math.abs(sum-360)<1e-6?"var(--ok)":"var(--danger)"}">${sum}°</b>　·　高度链：${chain.join("，")}`;
+}
+let buildTimer=null;
+function scheduleBuild(){ clearTimeout(buildTimer); buildTimer=setTimeout(build,120); }
+
+/* ================= 初始化 ================= */
+function $(id){return document.getElementById(id);}
+function init(){
+  renderSegTable();
+  build();
+  $("segBody").addEventListener("input",onSegInput);
+  $("segBody").addEventListener("change",onSegInput);
+  $("segBody").addEventListener("click",onSegInput);
+  $("addSeg").onclick=()=>{
+    segments.push({type:"rise",beta:30,h:5,motion:"cycloid"});
+    renderSegTable(); scheduleBuild();
+  };
+  $("resetSeg").onclick=()=>{ segments=defaultSegments(); renderSegTable(); build(); };
+  ["inR0","inE","inRr","inAP","inAR","inDir"].forEach(id=>$(id).addEventListener("input",scheduleBuild));
+  $("playBtn").onclick=()=>setPlay(!playing);
+  $("scrub").addEventListener("input",e=>{
+    thetaDeg=parseFloat(e.target.value); setPlay(false); drawCam(); drawChartFrame();
+  });
+  $("speed").addEventListener("input",()=>{});
+  window.addEventListener("resize",fitDpr);
+  $("themeBtn").onclick=()=>{
+    const root=document.documentElement;
+    const dark=root.dataset.theme!=="dark";
+    root.dataset.theme=dark?"dark":"light";
+    $("themeBtn").textContent=dark?"切换浅色":"切换深色";
+  };
+  if(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches){
+    document.documentElement.dataset.theme="dark"; $("themeBtn").textContent="切换浅色";
+  }
+}
+init();
+</script>
+</body>
+</html>
