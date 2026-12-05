@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>凸轮轮廓设计与运动仿真 · 机械原理教学</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">CAM</span>
+    <div>
+      <h1>凸轮轮廓设计与运动仿真</h1>
+      <p>偏置直动滚子从动件 · 盘形凸轮 · 反转法解析建模</p>
+    </div>
+  </div>
+  <div class="topbar-actions">
+    <button id="btnPreset" class="btn btn-ghost" type="button">载入教学示例</button>
+    <button id="btnReset" class="btn btn-ghost" type="button">重置参数</button>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- ================= 左栏：参数输入 ================= -->
+  <section class="panel panel-left">
+    <h2 class="panel-title">① 几何参数</h2>
+    <div class="grid-2">
+      <label class="field">
+        <span>基圆半径 r<sub>b</sub> (mm)</span>
+        <input id="inRb" type="number" min="5" max="500" step="1" value="50">
+      </label>
+      <label class="field">
+        <span>偏距 e (mm)</span>
+        <input id="inE" type="number" min="0" max="499" step="1" value="0">
+      </label>
+      <label class="field">
+        <span>滚子半径 r<sub>r</sub> (mm)</span>
+        <input id="inRr" type="number" min="1" max="200" step="0.5" value="10">
+      </label>
+      <label class="field">
+        <span>凸轮转速 (r/min)</span>
+        <input id="inRpm" type="number" min="1" max="3000" step="10" value="120">
+      </label>
+      <label class="field">
+        <span>升程许用压力角 [α] (°)</span>
+        <input id="inAlphaRise" type="number" min="5" max="80" step="1" value="30">
+      </label>
+      <label class="field">
+        <span>回程许用压力角 [α′] (°)</span>
+        <input id="inAlphaReturn" type="number" min="5" max="90" step="1" value="70">
+      </label>
+    </div>
+    <p class="hint" id="paramHint"></p>
+
+    <h2 class="panel-title">② 从动件运动分段</h2>
+    <div class="seg-toolbar">
+      <span id="angleSum" class="angle-sum">合计 0° / 360°</span>
+      <div class="seg-btns">
+        <button class="btn btn-mini" data-add="rise" type="button">+ 升程段</button>
+        <button class="btn btn-mini" data-add="return" type="button">+ 回程段</button>
+        <button class="btn btn-mini" data-add="dwell" type="button">+ 停歇段</button>
+      </div>
+    </div>
+    <div id="segList" class="seg-list"></div>
+    <p class="hint">各段角度之和必须为 360°；升程总量必须等于回程总量，凸轮才能闭合。</p>
+  </section>
+
+  <!-- ================= 中栏：凸轮动画 ================= -->
+  <section class="panel panel-center">
+    <div class="canvas-head">
+      <h2 class="panel-title">③ 凸轮轮廓与机构仿真</h2>
+      <div class="legend">
+        <span><i class="sw sw-pitch"></i>理论廓线（节曲线）</span>
+        <span><i class="sw sw-actual"></i>实际廓线</span>
+        <span><i class="sw sw-over"></i>压力角超限区</span>
+        <span><i class="sw sw-base"></i>基圆 / 偏距圆</span>
+      </div>
+    </div>
+    <div class="canvas-wrap">
+      <canvas id="camCanvas"></canvas>
+      <div id="camBadge" class="cam-badge" hidden></div>
+    </div>
+
+    <div class="anim-bar">
+      <button id="btnPlay" class="btn btn-primary" type="button">▶ 播放</button>
+      <button id="btnStep" class="btn" type="button">单步 5°</button>
+      <label class="slider-field">
+        <span>转角 θ</span>
+        <input id="thetaSlider" type="range" min="0" max="360" step="0.5" value="0">
+        <b id="thetaReadout">0.0°</b>
+      </label>
+      <label class="slider-field speed">
+        <span>速度</span>
+        <input id="speedSlider" type="range" min="0.1" max="2" step="0.1" value="1">
+        <b id="speedReadout">1.0×</b>
+      </label>
+    </div>
+
+    <div class="readouts">
+      <div class="readout"><span>从动件位移 s</span><b id="roS">0.00 mm</b></div>
+      <div class="readout"><span>速度 ds/dt</span><b id="roV">0.00 mm/s</b></div>
+      <div class="readout"><span>加速度 d²s/dt²</span><b id="roA">0.00 mm/s²</b></div>
+      <div class="readout"><span>当前压力角 α</span><b id="roAlpha">0.0°</b></div>
+    </div>
+
+    <h2 class="panel-title">④ 从动件运动线图</h2>
+    <div class="canvas-wrap curve-wrap">
+      <canvas id="curveCanvas"></canvas>
+    </div>
+  </section>
+
+  <!-- ================= 右栏：校核报告 ================= -->
+  <section class="panel panel-right">
+    <h2 class="panel-title">⑤ 设计校核报告</h2>
+    <div id="report" class="report"></div>
+  </section>
+</main>
+
+<footer class="footer">
+  纯原生 JavaScript 实现 · 理论廓线由反转法解析生成，实际廓线为其内等距曲线（偏置滚子半径）·
+  压力角 tanα = |ds/dθ − e| / (s₀+s)，s₀=√(r<sub>b</sub>²−e²)
+</footer>
+
+<script src="motion.js"></script>
+<script src="geometry.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
